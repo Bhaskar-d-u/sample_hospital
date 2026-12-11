@@ -1,0 +1,33 @@
+
+name: Deploy CarePoint to EC2
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$EC2_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/id_ed25519 ubuntu@"$EC2_HOST" << 'EOF'
+            set -e
+            cd /home/ubuntu/sample_hospital
+            git fetch origin master
+            git reset --hard origin/master
+            npm ci
+            npm run build
+            pm2 restart carepoint --update-env
+          EOF
